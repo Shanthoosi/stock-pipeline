@@ -9,8 +9,7 @@ def clean(df):
     df.columns = [c.lower() for c in df.columns]
 
     # 2. proper date format
-    df["date"] = pd.to_datetime(df["date"], format="mixed", dayfirst=True).dt.date
-
+    df["date"] = pd.to_datetime(df["date"], format="%Y-%m-%d").dt.date
     # 3. remove duplicate rows
     before = len(df)
     df = df.drop_duplicates(subset=["symbol", "date"])

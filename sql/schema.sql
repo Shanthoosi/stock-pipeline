@@ -14,3 +14,15 @@ CREATE TABLE IF NOT EXISTS daily_prices (
     volume  BIGINT,
     PRIMARY KEY (symbol, date)
 );
+
+CREATE TABLE IF NOT EXISTS metrics (
+    symbol       TEXT REFERENCES stocks(symbol),
+    date         DATE,
+    close        NUMERIC(12,2),
+    daily_return NUMERIC(8,3),
+    ma7          NUMERIC(12,2),
+    ma30         NUMERIC(12,2),
+    volatility   NUMERIC(8,2),
+    risk_label   TEXT,
+    PRIMARY KEY (symbol, date)
+);
