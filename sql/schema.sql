@@ -26,3 +26,12 @@ CREATE TABLE IF NOT EXISTS metrics (
     risk_label   TEXT,
     PRIMARY KEY (symbol, date)
 );
+
+CREATE TABLE IF NOT EXISTS insights (
+    symbol       TEXT PRIMARY KEY REFERENCES stocks(symbol),
+    date         DATE,
+    month_return NUMERIC(8,2),
+    vs_nifty     NUMERIC(8,2),
+    result       TEXT,
+    insight      TEXT
+);
