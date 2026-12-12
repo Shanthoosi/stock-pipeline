@@ -35,3 +35,13 @@ CREATE TABLE IF NOT EXISTS insights (
     result       TEXT,
     insight      TEXT
 );
+
+CREATE TABLE IF NOT EXISTS pipeline_runs (
+    run_id      SERIAL PRIMARY KEY,
+    run_time    TIMESTAMP DEFAULT NOW(),
+    status      TEXT,
+    steps_ok    INT,
+    rows_in_db  BIGINT,
+    latest_date DATE,
+    message     TEXT
+);
