@@ -3,26 +3,12 @@ from datetime import date
 
 import pandas as pd
 from dotenv import load_dotenv
-from sqlalchemy import create_engine, text
+from sqlalchemy import bindparam, create_engine, text
+
+from stocks_list import STOCK_INFO
 
 load_dotenv()
 engine = create_engine(os.getenv("DATABASE_URL"))
-
-STOCK_INFO = [
-    ("TCS.NS", "Tata Consultancy Services", "IT"),
-    ("INFY.NS", "Infosys", "IT"),
-    ("HDFCBANK.NS", "HDFC Bank", "Banking"),
-    ("SBIN.NS", "State Bank of India", "Banking"),
-    ("RELIANCE.NS", "Reliance Industries", "Energy"),
-    ("MARUTI.NS", "Maruti Suzuki", "Auto"),
-    ("AXISBANK.NS", "Axis Bank", "Auto"),
-    ("ITC.NS", "ITC", "FMCG"),
-    ("HINDUNILVR.NS", "Hindustan Unilever", "FMCG"),
-    ("LT.NS", "Larsen & Toubro", "Infra"),
-    ("BHARTIARTL.NS", "Bharti Airtel", "Telecom"),
-    ("SUNPHARMA.NS", "Sun Pharma", "Pharma"),
-    ("^NSEI", "NIFTY 50", "Index"),
-]
 
 
 def create_tables():
@@ -42,12 +28,32 @@ def load_stocks():
                         ON CONFLICT (symbol) DO NOTHING"""),
                 {"s": symbol, "n": name, "c": sector},
             )
-    print("Stocks list loaded")
+    print(f"Stocks list loaded ({len(STOCK_INFO)} symbols)")
+
+
+def prune_removed():
+    """Delete stocks that are no longer in stocks_list.py (children tables first)."""
+    keep = [s for s, _, _ in STOCK_INFO]
+    removed = 0
+    with engine.begin() as conn:
+        for table in ("insights", "metrics", "daily_prices", "stocks"):
+            stmt = text(f"DELETE FROM {table} WHERE symbol NOT IN :keep").bindparams(
+                bindparam("keep", expanding=True)
+            )
+            result = conn.execute(stmt, {"keep": keep})
+            if table == "stocks":
+                removed = result.rowcount
+    if removed:
+        print(f"Removed {removed} stocks that are no longer in the list")
 
 
 def load_prices():
     df = pd.read_csv("data/clean/prices_clean.csv")
     df["date"] = pd.to_datetime(df["date"]).dt.date
+
+    # keep only symbols that exist in the stocks table
+    known = {s for s, _, _ in STOCK_INFO}
+    df = df[df["symbol"].isin(known)]
 
     # incremental loading: only keep days newer than what is already stored
     with engine.connect() as conn:
@@ -68,5 +74,6 @@ def load_prices():
 
 if __name__ == "__main__":
     create_tables()
+    prune_removed()
     load_stocks()
     load_prices()
