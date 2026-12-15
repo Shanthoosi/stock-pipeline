@@ -21,7 +21,7 @@ STOCK_INFO = [
     ("INDUSINDBK.NS", "IndusInd Bank", "Banking"),
     # Auto (3)
     ("MARUTI.NS", "Maruti Suzuki", "Auto"),
-    ("TATAMOTORS.NS", "Tata Motors", "Auto"),
+        ("TMPV.NS", "Tata Motors Passenger Vehicles", "Auto"),
     ("M&M.NS", "Mahindra & Mahindra", "Auto"),
     # Energy and power (3)
     ("RELIANCE.NS", "Reliance Industries", "Energy"),
