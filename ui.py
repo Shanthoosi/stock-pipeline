@@ -20,6 +20,7 @@ CSS = """<style>
 .stApp h1,.stApp h2,.stApp h3,.stApp p,.stApp label,.stApp li,
 [data-testid="stMetricValue"],[data-testid="stMetricLabel"]{color:@ink}
 [data-testid="stCaptionContainer"],[data-testid="stCaptionContainer"] *{color:@mute!important}
+[data-testid="stAlert"] *{color:#14213d!important}
 [data-baseweb="select"] *,input,textarea{color:@ink!important}
 [data-baseweb="select"]>div,[data-baseweb="input"],[data-baseweb="base-input"],input{background:@panel!important;border-color:@line!important}
 [data-baseweb="popover"] *{background:@panel!important;color:@ink!important}
