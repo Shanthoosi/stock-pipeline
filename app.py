@@ -3,7 +3,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 import market_data as data
-from ui import P, add_ma, analyze, apply_style, card, heat, line, md, pc, search_box, show
+from ui import P, add_ma, analyze, apply_style, card, heat, line, md, metric, pc, search_box, show
 
 INDEX = data.INDEX
 TIMEFRAMES = {"Daily": "1d", "1 min": "1m", "5 min": "5m", "15 min": "15m", "30 min": "30m", "1 hour": "60m"}
@@ -49,7 +49,7 @@ def page_home():
     a, b = st.columns(2)
     with a:
         if not idx.empty:
-            st.metric("NIFTY 50", f"{idx.close.iloc[0]:,.2f}", f"{idx.daily_return.iloc[0]:.2f}%")
+            metric("NIFTY 50", f"{idx.close.iloc[0]:,.2f}", idx.daily_return.iloc[0])
         h = data.prices(INDEX).tail(90)
         show(line([("NIFTY 50", h.date, h.close, P.blue)], 230), width="stretch")
     with b:
@@ -89,7 +89,7 @@ def page_sectors():
         ix = data.live(idx_sym)
         if ix is not None and len(ix) > 5:
             ix = ix.tail(126)
-            st.metric(idx_name, f"{ix.close.iloc[-1]:,.2f}", f"{(ix.close.iloc[-1] / ix.close.iloc[-2] - 1) * 100:.2f}%")
+            metric(idx_name, f"{ix.close.iloc[-1]:,.2f}", (ix.close.iloc[-1] / ix.close.iloc[-2] - 1) * 100)
             show(line([(idx_name, ix.date, ix.close, P.blue)], 250), width="stretch")
         else:
             st.info(f"{idx_name} index data is not available right now.")
@@ -142,7 +142,7 @@ def page_stock():
     main, side = st.columns([3, 1.3])
     with main:
         md(f'<div class="mute">{sector} · {sym}</div>'
-           f'<div style="font-size:40px;font-weight:800">₹{p:,.2f} <span style="font-size:18px">{pc(day)}</span></div>'
+           f'<div style="font-size:40px;font-weight:800;color:{P.ink}">₹{p:,.2f} <span style="font-size:18px">{pc(day)}</span></div>'
            f'<div><span class="chip {tcls}">{tname}</span> <span class="mute">trend from the 7 and 30 day averages</span></div>'
            f'<div class="say">{said}</div>')
         tf = st.radio("Time frame", list(TIMEFRAMES), horizontal=True)
@@ -192,7 +192,7 @@ def page_stock():
             mon = st.slider("Months ago", 1, 6, 3)
             if len(df) > mon * 21:
                 now = amt * p / df.close.iloc[-1 - mon * 21]
-                md(f'<div style="font-size:24px;font-weight:800">₹{now:,.0f} {pc((now / amt - 1) * 100)}</div>'
+                md(f'<div style="font-size:24px;font-weight:800;color:{P.ink}">₹{now:,.0f} {pc((now / amt - 1) * 100)}</div>'
                    '<div class="mute" style="font-size:13px">Past results only. Not a prediction.</div>')
 
 
@@ -262,7 +262,7 @@ def page_pipeline():
     r = runs.iloc[0]
     for col, (k, v) in zip(st.columns(4), [("Ran at", r.run_time.strftime("%d %b, %H:%M")), ("Status", r.status),
                                            ("Rows in database", f"{int(r.rows_in_db):,}"), ("Latest data date", str(r.latest_date))]):
-        col.metric(k, v)
+        metric(k, v, where=col)
     (st.success if r.status == "Success" else st.warning)(r.message)
     st.dataframe(runs, hide_index=True, width="stretch")
 

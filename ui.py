@@ -86,6 +86,14 @@ def md(html):
     st.markdown(html, unsafe_allow_html=True)
 
 
+def metric(label, value, change=None, where=st):
+    """A number box: small label, big value, and an optional green/red change in %."""
+    delta = f'<div style="font-size:15px;margin-top:2px">{pc(change)}</div>' if change is not None else ""
+    where.markdown(f'<div style="margin-bottom:10px"><div style="color:{P.mute};font-size:14px">{label}</div>'
+                   f'<div style="color:{P.ink};font-size:32px;font-weight:600;line-height:1.2">{value}</div>{delta}</div>',
+                   unsafe_allow_html=True)
+
+
 def card(title, rows):
     body = "".join(f'<div class="kv"><span>{k}</span><b>{v}</b></div>' for k, v in rows)
     md(f'<div class="card"><h4>{title}</h4>{body}</div>')
