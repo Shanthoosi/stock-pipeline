@@ -13,7 +13,8 @@ INDEX = "^NSEI"  # NIFTY 50
 
 @st.cache_resource
 def _engine():
-    return create_engine(os.getenv("DATABASE_URL"))
+        return create_engine(os.getenv("DATABASE_URL"), pool_pre_ping=True, pool_recycle=240,
+                         connect_args={"connect_timeout": 30})
 
 
 @st.cache_data(ttl=300)

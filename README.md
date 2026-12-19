@@ -7,3 +7,7 @@ easy-to-understand way.
 
 Tools: Python, Pandas, PostgreSQL, Streamlit
 Data source: Yahoo Finance (yfinance), NSE stocks
+
+
+
+
