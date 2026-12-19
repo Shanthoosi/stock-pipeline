@@ -21,6 +21,9 @@ CSS = """<style>
 [data-testid="stMetricValue"],[data-testid="stMetricLabel"]{color:@ink}
 [data-testid="stCaptionContainer"],[data-testid="stCaptionContainer"] *{color:@mute!important}
 [data-testid="stAlert"] *{color:#14213d!important}
+[data-testid="stMarkdownContainer"]{color:@ink}
+[data-testid="stMetricDelta"],[data-testid="stMetricDelta"] *{color:#12795a!important}
+[data-testid="stMetricDelta"]:has([data-testid="stMetricDeltaIcon-Down"]),[data-testid="stMetricDelta"]:has([data-testid="stMetricDeltaIcon-Down"]) *{color:#c62f3f!important}
 [data-baseweb="select"] *,input,textarea{color:@ink!important}
 [data-baseweb="select"]>div,[data-baseweb="input"],[data-baseweb="base-input"],input{background:@panel!important;border-color:@line!important}
 [data-baseweb="popover"] *{background:@panel!important;color:@ink!important}
