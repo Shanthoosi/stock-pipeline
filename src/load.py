@@ -1,5 +1,5 @@
 import os
-from datetime import date
+from datetime import date, timedelta
 
 import pandas as pd
 from dotenv import load_dotenv
@@ -55,12 +55,21 @@ def load_prices():
     known = {s for s, _, _ in STOCK_INFO}
     df = df[df["symbol"].isin(known)]
 
+    # self-healing: forget the last 7 days first, so a missed day or a half-finished
+    # day (stored while the market was still open) is loaded again with the final prices
+    with engine.begin() as conn:
+        newest = conn.execute(text("SELECT MAX(date) FROM daily_prices")).scalar()
+        if newest is not None:
+            cutoff = pd.to_datetime(newest).date() - timedelta(days=7)
+            conn.execute(text("DELETE FROM daily_prices WHERE date >= :c"), {"c": cutoff})
+
     # incremental loading: only keep days newer than what is already stored
     with engine.connect() as conn:
         last = pd.read_sql(
             text("SELECT symbol, MAX(date) AS last_date FROM daily_prices GROUP BY symbol"),
             conn,
         )
+    last["last_date"] = pd.to_datetime(last["last_date"]).dt.date
     last_map = dict(zip(last["symbol"], last["last_date"]))
     keep = df.apply(lambda r: r["date"] > last_map.get(r["symbol"], date.min), axis=1)
     new_rows = df[keep]
