@@ -2,9 +2,13 @@ import logging
 import os
 import subprocess
 import sys
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
+
+from stocks_list import STOCK_INFO
 
 load_dotenv()
 engine = create_engine(os.getenv("DATABASE_URL"))
@@ -34,22 +38,51 @@ def run_step(name):
     return False, f"{name}: {error}"
 
 
+def expected_date():
+    """The last weekday whose market session is over (checked after 6 PM Indian time)."""
+    now = datetime.now(ZoneInfo("Asia/Kolkata"))
+    day = now.date() if now.hour >= 18 else now.date() - timedelta(days=1)
+    while day.weekday() >= 5:  # Saturday or Sunday
+        day -= timedelta(days=1)
+    return day
+
+
 def quality_checks():
-    """Simple data quality checks. Returns (rows, latest_date, problems)."""
+    """Data quality checks. Returns (rows, latest_date, problems)."""
     with engine.connect() as conn:
         rows = conn.execute(text("SELECT COUNT(*) FROM daily_prices")).scalar()
         latest = conn.execute(text("SELECT MAX(date) FROM daily_prices")).scalar()
         bad_prices = conn.execute(
             text("SELECT COUNT(*) FROM daily_prices WHERE close <= 0")
         ).scalar()
-        symbols = conn.execute(
-            text("SELECT COUNT(DISTINCT symbol) FROM daily_prices")
-        ).scalar()
+        on_latest = {r[0] for r in conn.execute(
+            text("SELECT symbol FROM daily_prices WHERE date = :d"), {"d": latest}
+        )}
+        previous = conn.execute(
+            text("SELECT rows_in_db, latest_date FROM pipeline_runs ORDER BY run_id DESC LIMIT 1")
+        ).first()
+
     problems = []
+    if latest is None:
+        return rows, latest, ["no prices in the database"]
     if bad_prices:
         problems.append(f"{bad_prices} rows with zero or negative price")
-    if symbols < 13:
-        problems.append(f"only {symbols} symbols have data")
+
+    # every stock should have a price on the newest day
+    missing = [s for s, _, _ in STOCK_INFO if s not in on_latest]
+    if missing:
+        names = ", ".join(missing[:5]) + (" ..." if len(missing) > 5 else "")
+        problems.append(f"{len(missing)} symbols have no price for {latest}: {names}")
+
+    # the database should never go backwards
+    if previous and previous.rows_in_db and rows < previous.rows_in_db:
+        problems.append(f"rows fell from {previous.rows_in_db} to {rows}")
+    if previous and previous.latest_date and latest < previous.latest_date:
+        problems.append(f"latest date went back from {previous.latest_date} to {latest}")
+
+    # the newest finished market day should be there
+    if latest < expected_date():
+        problems.append(f"no prices for {expected_date()} yet (market holiday or Yahoo delay)")
     return rows, latest, problems
 
 

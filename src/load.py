@@ -1,5 +1,4 @@
 import os
-from datetime import date, timedelta
 
 import pandas as pd
 from dotenv import load_dotenv
@@ -48,37 +47,34 @@ def prune_removed():
 
 
 def load_prices():
+    """Add new days and correct old ones. Stored prices are never deleted here, so if
+    Yahoo leaves out a day, the prices we already have for that day stay safe."""
     df = pd.read_csv("data/clean/prices_clean.csv")
     df["date"] = pd.to_datetime(df["date"]).dt.date
 
     # keep only symbols that exist in the stocks table
     known = {s for s, _, _ in STOCK_INFO}
     df = df[df["symbol"].isin(known)]
+    if df.empty:
+        raise RuntimeError("no clean prices to load")
 
-    # self-healing: forget the last 7 days first, so a missed day or a half-finished
-    # day (stored while the market was still open) is loaded again with the final prices
+    cols = ["symbol", "date", "open", "high", "low", "close", "volume"]
+    df = df[cols].astype(object)
+    rows = df.where(df.notna(), None).to_dict("records")
+
+    # one transaction: either everything is saved or nothing changes
     with engine.begin() as conn:
-        newest = conn.execute(text("SELECT MAX(date) FROM daily_prices")).scalar()
-        if newest is not None:
-            cutoff = pd.to_datetime(newest).date() - timedelta(days=7)
-            conn.execute(text("DELETE FROM daily_prices WHERE date >= :c"), {"c": cutoff})
-
-    # incremental loading: only keep days newer than what is already stored
-    with engine.connect() as conn:
-        last = pd.read_sql(
-            text("SELECT symbol, MAX(date) AS last_date FROM daily_prices GROUP BY symbol"),
-            conn,
+        before = conn.execute(text("SELECT COUNT(*) FROM daily_prices")).scalar()
+        conn.execute(
+            text("""INSERT INTO daily_prices (symbol, date, open, high, low, close, volume)
+                    VALUES (:symbol, :date, :open, :high, :low, :close, :volume)
+                    ON CONFLICT (symbol, date) DO UPDATE SET
+                        open = EXCLUDED.open, high = EXCLUDED.high, low = EXCLUDED.low,
+                        close = EXCLUDED.close, volume = EXCLUDED.volume"""),
+            rows,
         )
-    last["last_date"] = pd.to_datetime(last["last_date"]).dt.date
-    last_map = dict(zip(last["symbol"], last["last_date"]))
-    keep = df.apply(lambda r: r["date"] > last_map.get(r["symbol"], date.min), axis=1)
-    new_rows = df[keep]
-
-    if new_rows.empty:
-        print("No new rows to load")
-        return
-    new_rows.to_sql("daily_prices", engine, if_exists="append", index=False)
-    print(f"Loaded {len(new_rows)} new rows")
+        after = conn.execute(text("SELECT COUNT(*) FROM daily_prices")).scalar()
+    print(f"Checked {len(rows)} rows, {after - before} of them new")
 
 
 if __name__ == "__main__":
