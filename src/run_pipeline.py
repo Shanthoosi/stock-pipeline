@@ -55,9 +55,10 @@ def quality_checks():
         bad_prices = conn.execute(
             text("SELECT COUNT(*) FROM daily_prices WHERE close <= 0")
         ).scalar()
-        on_latest = {r[0] for r in conn.execute(
-            text("SELECT symbol FROM daily_prices WHERE date = :d"), {"d": latest}
-        )}
+        recent = conn.execute(
+            text("""SELECT date, symbol FROM daily_prices WHERE date IN
+                    (SELECT DISTINCT date FROM daily_prices ORDER BY date DESC LIMIT 5)""")
+        ).all()
         previous = conn.execute(
             text("SELECT rows_in_db, latest_date FROM pipeline_runs ORDER BY run_id DESC LIMIT 1")
         ).first()
@@ -68,11 +69,13 @@ def quality_checks():
     if bad_prices:
         problems.append(f"{bad_prices} rows with zero or negative price")
 
-    # every stock should have a price on the newest day
-    missing = [s for s, _, _ in STOCK_INFO if s not in on_latest]
-    if missing:
-        names = ", ".join(missing[:5]) + (" ..." if len(missing) > 5 else "")
-        problems.append(f"{len(missing)} symbols have no price for {latest}: {names}")
+    # every stock should have a price on each of the last 5 market days
+    for day in sorted({row.date for row in recent}, reverse=True):
+        have = {row.symbol for row in recent if row.date == day}
+        missing = [s for s, _, _ in STOCK_INFO if s not in have]
+        if missing:
+            names = ", ".join(missing[:5]) + (" ..." if len(missing) > 5 else "")
+            problems.append(f"{len(missing)} symbols have no price for {day}: {names}")
 
     # the database should never go backwards
     if previous and previous.rows_in_db and rows < previous.rows_in_db:
